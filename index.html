@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live DDoS Attack Monitor</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #64748b;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-color: #1e293b;
+            --border-color: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .dark-mode {
+            --primary-color: #3b82f6;
+            --secondary-color: #94a3b8;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-color: #f1f5f9;
+            --border-color: #334155;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 30px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo i {
+            font-size: 28px;
+            color: var(--primary-color);
+        }
+
+        .logo h1 {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .theme-toggle {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 20px;
+            color: var(--text-color);
+            padding: 8px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            background-color: var(--border-color);
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .card-icon {
+            font-size: 20px;
+            color: var(--primary-color);
+        }
+
+        .stat {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: var(--secondary-color);
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .status-active {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: var(--danger-color);
+        }
+
+        .status-protected {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success-color);
+        }
+
+        .attack-list {
+            list-style: none;
+        }
+
+        .attack-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .attack-item:last-child {
+            border-bottom: none;
+        }
+
+        .attack-source {
+            font-weight: 500;
+        }
+
+        .attack-type {
+            font-size: 12px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background-color: var(--warning-color);
+            color: white;
+        }
+
+        .attack-volume {
+            font-weight: 600;
+            color: var(--danger-color);
+        }
+
+        .map-container {
+            height: 300px;
+            background-color: var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .map-point {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: var(--danger-color);
+            transform: translate(-50%, -50%);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(3);
+                opacity: 0;
+            }
+        }
+
+        .chart-container {
+            height: 200px;
+            margin-top: 15px;
+        }
+
+        .chart-bar {
+            display: flex;
+            align-items: flex-end;
+            height: 150px;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .bar {
+            flex: 1;
+            background-color: var(--primary-color);
+            border-radius: 4px 4px 0 0;
+            position: relative;
+        }
+
+        .bar-label {
+            position: absolute;
+            bottom: -20px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 12px;
+            color: var(--secondary-color);
+        }
+
+        .bar-value {
+            position: absolute;
+            top: -25px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px 0;
+            margin-top: 30px;
+            border-top: 1px solid var(--border-color);
+            color: var(--secondary-color);
+            font-size: 14px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+                <h1>DDoS Attack Monitor</h1>
+            </div>
+            <button class="theme-toggle" id="themeToggle">
+                <i class="fas fa-moon"></i>
+            </button>
+        </header>
+
+        <div class="dashboard">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Current Status</h2>
+                    <i class="fas fa-network-wired card-icon"></i>
+                </div>
+                <div class="stat" id="currentStatus">Under Attack</div>
+                <div class="status-indicator status-active">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    Active Threat
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Attack Volume</h2>
+                    <i class="fas fa-chart-bar card-icon"></i>
+                </div>
+                <div class="stat" id="attackVolume">4.2 Gbps</div>
+                <div class="stat-label">Peak: 5.8 Gbps</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Requests per Second</h2>
+                    <i class="fas fa-bolt card-icon"></i>
+                </div>
+                <div class="stat" id="requestsPerSecond">87,450</div>
+                <div class="stat-label">Normal: ~2,500</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Mitigation Status</h2>
+                    <i class="fas fa-filter card-icon"></i>
+                </div>
+                <div class="stat" id="mitigationStatus">97%</div>
+                <div class="status-indicator status-protected">
+                    <i class="fas fa-shield-alt"></i>
+                    Protected
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Attack Sources</h2>
+                    <i class="fas fa-globe card-icon"></i>
+                </div>
+                <div class="map-container" id="attackMap">
+                    <!-- Attack points will be dynamically added here -->
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Attack Types</h2>
+                    <i class="fas fa-project-diagram card-icon"></i>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-bar">
+                        <!-- Bars will be dynamically added here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">Recent Attacks</h2>
+                <i class="fas fa-list card-icon"></i>
+            </div>
+            <ul class="attack-list" id="attackList">
+                <!-- Attack items will be dynamically added here -->
+            </ul>
+        </div>
+
+        <div class="footer">
+            <p>Live DDoS Attack Monitor &copy; 2023 | Data updates every 10 seconds</p>
+        </div>
+    </div>
+
+    <script>
+        // Theme toggle functionality
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = themeToggle.querySelector('i');
+
+        themeToggle.addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+            if (document.body.classList.contains('dark-mode')) {
+                themeIcon.classList.remove('fa-moon');
+                themeIcon.classList.add('fa-sun');
+            } else {
+                themeIcon.classList.remove('fa-sun');
+                themeIcon.classList.add('fa-moon');
+            }
+        });
+
+        // Generate random attack data
+        function generateAttackData() {
+            // Update current attack volume
+            const volume = (Math.random() * 3 + 2).toFixed(1);
+            document.getElementById('attackVolume').textContent = `${volume} Gbps`;
+            
+            // Update requests per second
+            const rps = Math.floor(Math.random() * 50000 + 50000).toLocaleString();
+            document.getElementById('requestsPerSecond').textContent = rps;
+            
+            // Update mitigation status
+            const mitigation = Math.floor(Math.random() * 5 + 95);
+            document.getElementById('mitigationStatus').textContent = `${mitigation}%`;
+            
+            // Update attack map
+            updateAttackMap();
+            
+            // Update attack types chart
+            updateAttackTypesChart();
+            
+            // Update recent attacks list
+            updateRecentAttacks();
+        }
+
+        // Update attack map with random points
+        function updateAttackMap() {
+            const map = document.getElementById('attackMap');
+            map.innerHTML = '';
+            
+            // Generate 8-15 random attack points
+            const pointCount = Math.floor(Math.random() * 8) + 8;
+            
+            for (let i = 0; i < pointCount; i++) {
+                const point = document.createElement('div');
+                point.className = 'map-point';
+                
+                // Random position on the map
+                const left = Math.random() * 90 + 5;
+                const top = Math.random() * 90 + 5;
+                
+                point.style.left = `${left}%`;
+                point.style.top = `${top}%`;
+                
+                // Random delay for animation
+                point.style.animationDelay = `${Math.random() * 2}s`;
+                
+                map.appendChild(point);
+            }
+        }
+
+        // Update attack types chart
+        function updateAttackTypesChart() {
+            const chartBar = document.querySelector('.chart-bar');
+            chartBar.innerHTML = '';
+            
+            const attackTypes = [
+                { name: 'UDP Flood', value: Math.floor(Math.random() * 40 + 30) },
+                { name: 'HTTP Flood', value: Math.floor(Math.random() * 30 + 20) },
+                { name: 'ICMP Flood', value: Math.floor(Math.random() * 20 + 10) },
+                { name: 'SYN Flood', value: Math.floor(Math.random() * 15 + 5) },
+                { name: 'DNS Amplification', value: Math.floor(Math.random() * 10 + 5) }
+            ];
+            
+            attackTypes.forEach(type => {
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+                bar.style.height = `${type.value}%`;
+                
+                const valueLabel = document.createElement('div');
+                valueLabel.className = 'bar-value';
+                valueLabel.textContent = `${type.value}%`;
+                
+                const nameLabel = document.createElement('div');
+                nameLabel.className = 'bar-label';
+                nameLabel.textContent = type.name;
+                
+                bar.appendChild(valueLabel);
+                bar.appendChild(nameLabel);
+                chartBar.appendChild(bar);
+            });
+        }
+
+        // Update recent attacks list
+        function updateRecentAttacks() {
+            const attackList = document.getElementById('attackList');
+            attackList.innerHTML = '';
+            
+            const attackTypes = ['UDP Flood', 'HTTP Flood', 'ICMP Flood', 'SYN Flood', 'DNS Amplification'];
+            const countries = ['United States', 'China', 'Russia', 'Brazil', 'Germany', 'India', 'Netherlands', 'France'];
+            
+            // Generate 5-8 recent attacks
+            const attackCount = Math.floor(Math.random() * 4) + 5;
+            
+            for (let i = 0; i < attackCount; i++) {
+                const attackItem = document.createElement('li');
+                attackItem.className = 'attack-item';
+                
+                const source = document.createElement('div');
+                source.className = 'attack-source';
+                source.textContent = `${countries[Math.floor(Math.random() * countries.length)]} - ${generateIP()}`;
+                
+                const type = document.createElement('div');
+                type.className = 'attack-type';
+                type.textContent = attackTypes[Math.floor(Math.random() * attackTypes.length)];
+                
+                const volume = document.createElement('div');
+                volume.className = 'attack-volume';
+                volume.textContent = `${(Math.random() * 2 + 0.5).toFixed(1)} Gbps`;
+                
+                attackItem.appendChild(source);
+                attackItem.appendChild(type);
+                attackItem.appendChild(volume);
+                
+                attackList.appendChild(attackItem);
+            }
+        }
+
+        // Generate random IP address
+        function generateIP() {
+            return `${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+        }
+
+        // Initialize the dashboard
+        generateAttackData();
+        
+        // Update data every 10 seconds
+        setInterval(generateAttackData, 10000);
+    </script>
+</body>
+</html>
